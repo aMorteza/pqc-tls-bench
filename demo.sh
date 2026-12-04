@@ -16,7 +16,7 @@ for a in "$@"; do
   esac
 done
 
-./scripts/build.sh "${BUILD_ARGS[@]}"
+bash scripts/build.sh "${BUILD_ARGS[@]}"
 source scripts/common.sh
 
 mkdir -p results
@@ -28,6 +28,6 @@ mkdir -p results
   echo "os:       $(uname -sr)"
 } > results/env.txt
 
-./scripts/bench_primitives.sh
-./scripts/handshake.sh
+bash scripts/bench_primitives.sh
+bash scripts/handshake.sh
 python3 scripts/report.py
