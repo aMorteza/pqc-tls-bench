@@ -70,7 +70,8 @@ X25519, or X25519 combined with ML-KEM-768, HQC-128 or FrodoKEM-640), this repo 
 
 ## Short answer
 
-- **ML-KEM is nearly free:** about 2.3 KB and 0.1 ms per handshake.
+- **ML-KEM is cheap:** about 2.3 KB and 0.1 ms of compute per handshake, and it stays within one
+  round trip. Chrome measured about a 4% handshake-time increase in the field [9].
 - **The certificate chain decides the round-trip count.** An ML-DSA-44 chain fits in one round
   trip with ML-KEM. An ML-DSA-65 chain needs an extra round trip with every key exchange tested.
 - **Fallbacks are costly.** Switching ML-KEM to HQC or FrodoKEM pushes even an ML-DSA-44
@@ -98,13 +99,15 @@ FrodoKEM) turns it red.
 
 ## Findings
 
-### 1. ML-KEM is almost free. The fallback key exchanges are not.
+### 1. ML-KEM is cheap. The fallback key exchanges are not.
 
 ![Cost of each key exchange](results/fig4_kex_cost.png)
 
 With the certificate chain held fixed, adding ML-KEM-768 to X25519 costs about 2.3 KB on the wire
-and 0.1 ms. HQC-128 costs about 3× those bytes and 12 ms of compute in this build. FrodoKEM-640
-costs more than 8× the bytes. If ML-KEM ever has to be replaced, the replacement will not be free.
+and 0.1 ms of compute. That is small, but not zero: in the field, Chrome measured about a 4%
+handshake slowdown from these bytes [9]. HQC-128 costs about 3× those bytes (consistent with
+Cloudflare's estimate of about 7 kB for HQC-1 [9]) and 12 ms of compute in this build. FrodoKEM-640
+costs more than 8× the bytes. If ML-KEM ever has to be replaced, the replacement will cost more.
 
 ### 2. The certificate chain is the biggest cost.
 
@@ -189,6 +192,15 @@ after `brew install cmake ninja`, but this has not been tested.
 
 ## Limitations
 
+- **The round-trip model is a lower bound.** Cloudflare's 2021 experiment found that extra bytes
+  slow handshakes even before the window is full. With an initial window of 30 packets, 35 kB of
+  extra data still made the median handshake 40% slower [10].
+- **These handshakes are smaller than real web handshakes.** A typical web handshake carries
+  5 signatures and 2 public keys, including two certificate-transparency signatures (SCTs) [9].
+  This repo sends 3 signatures and 2 public keys (leaf, intermediate, handshake signature). With
+  ML-DSA-44, the two SCTs alone would add about 4.8 KB.
+- **Middlebox failures are not tested.** Cloudflare and Chrome saw real clients and middleboxes
+  fail on ClientHellos split across packets and on certificate chains above about 10 kB [9, 10].
 - Latency is measured on localhost. The per-RTT columns are a model, not network emulation; they
   ignore loss, delayed ACKs and pacing. To check them on a real path, run the server and
   `hsbench` on two machines, or add delay with `tc netem`.
@@ -202,6 +214,21 @@ after `brew install cmake ninja`, but this has not been tested.
   Its primitive timings are included.
 - Post-quantum algorithms come from oqs-provider (liboqs), even where OpenSSL 3.5 has native
   ML-KEM/ML-DSA. This is a performance study, not a security evaluation.
+
+## Related work
+
+This repo builds on earlier measurements. In 2021, Cloudflare inflated certificate chains on
+about a million real connections. They found both a gradual slowdown with every extra kilobyte
+and a "wall" at the initial window, and set a target of 9 kB for all post-quantum signatures and
+keys in a handshake [10]. Their 2025 update estimates that a drop-in ML-DSA-44 migration adds about
+15 kB per web handshake, and reviews field data on resumption and protocol ossification [9].
+Merkle Tree Certificates aim to shrink the handshake to one signature, one public key and a short
+inclusion proof [7, 11]. Academic work has measured post-quantum TLS 1.3 authentication [12] and
+its effect on time-to-last-byte for data-heavy connections [13].
+
+What this repo adds is a small benchmark of the current standards that anyone can rerun with one
+command. It includes the non-lattice fallbacks (HQC, FrodoKEM) that recent guidance asks
+organizations to keep ready, and it reports exact bytes per handshake for each combination.
 
 ## Repository layout
 
@@ -226,9 +253,12 @@ results/                    sample results (CSV, REPORT.md, PNG)
 7. D. Benjamin et al., "Merkle Tree Certificates," [draft-ietf-plants-merkle-tree-certs](https://datatracker.ietf.org/doc/draft-ietf-plants-merkle-tree-certs/), work in progress.
 8. HQC team, "Hamming Quasi-Cyclic (HQC)," specification v5.1, [pqc-hqc.org](https://pqc-hqc.org), November 2026.
 
-Related work: D. Sikeridis, P. Kampanakis and M. Devetsikiotis, "Post-Quantum Authentication in
-TLS 1.3: A Performance Study," NDSS 2020, an earlier study of how post-quantum certificates affect
-TLS handshakes, including the TCP initial-window effect.
+9. B. Westerbaan, "State of the post-quantum Internet in 2025," Cloudflare blog, October 28, 2025.
+10. B. Westerbaan, "Sizing Up Post-Quantum Signatures," Cloudflare blog, November 8, 2021.
+11. L. Valenta, C. Patton, V. Gonçalves and B. Westerbaan, "Keeping the Internet fast and secure: introducing Merkle Tree Certificates," Cloudflare blog, October 28, 2025.
+
+12. D. Sikeridis, P. Kampanakis and M. Devetsikiotis, "Post-Quantum Authentication in TLS 1.3: A Performance Study," NDSS 2020.
+13. P. Kampanakis, "The impact of data-heavy, post-quantum TLS 1.3 on the Time-To-Last-Byte of real-world connections," NIST 5th PQC Standardization Conference, 2024.
 
 Standards: FIPS 203 (ML-KEM), FIPS 204 (ML-DSA), FIPS 205 (SLH-DSA), draft FIPS 206 (FN-DSA);
 RFC 6928 (initial window); RFC 8879 (certificate compression). Software:
