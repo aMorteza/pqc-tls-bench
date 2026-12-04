@@ -1,0 +1,5 @@
+# build outputs (recreated by ./demo.sh)
+deps/
+.build/
+.pki/
+__pycache__/
