@@ -1,6 +1,0 @@
-signature,leaf_cert_B,intermediate_cert_B,chain_sent_B
-ecdsa_p256,468,444,912
-mldsa44,4061,4033,8094
-mldsa65,5590,5562,11152
-mldsa87,7548,7520,15068
-falcon512,1872,1846,3718
