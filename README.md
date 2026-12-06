@@ -1,5 +1,5 @@
 # pqc-tls-bench
-
+[![demo](https://github.com/aMorteza/pqc-tls-bench/actions/workflows/demo.yml/badge.svg)](https://github.com/aMorteza/pqc-tls-bench/actions/workflows/demo.yml)
 **After you switch TLS to post-quantum cryptography, will a new connection's handshake still finish in one round trip?**
 
 ## What this is about
